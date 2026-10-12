@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/coverage
+**/tests
+.git
+.github
+.env
+load-tests
+docs
+observability
+*.md
