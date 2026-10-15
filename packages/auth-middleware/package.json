@@ -1,0 +1,14 @@
+{
+  "name": "@shipstream/auth-middleware",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@shipstream/common": "1.0.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}
