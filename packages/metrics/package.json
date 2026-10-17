@@ -1,0 +1,13 @@
+{
+  "name": "@shipstream/metrics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "prom-client": "^15.1.3"
+  }
+}
