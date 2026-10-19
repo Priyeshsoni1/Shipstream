@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: ShipStream auth-service
+  version: 1.0.0
+  description: |
+    Users, login and token lifecycle. Access tokens are HS256 JWTs (15 min); refresh tokens are
+    opaque, stored hashed, rotated on every use, and re-use of a rotated token revokes the session family.
+servers:
+  - url: /api/auth
+    description: Through the gateway (Nginx / Vercel)
+  - url: /
+    description: Direct to the service
+tags:
+  - name: Auth
+  - name: Ops
+paths:
+  /register:
+    post:
+      tags: [Auth]
+      summary: Create an account (CUSTOMER or MERCHANT)
+      description: Rate limited per IP (20/min by default).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, name]
+              properties:
+                email: { type: string, format: email, example: new.user@example.com }
+                password: { type: string, minLength: 8, example: Passw0rd! }
+                name: { type: string, example: Riya Sharma }
+                role: { type: string, enum: [CUSTOMER, MERCHANT], default: CUSTOMER }
+      responses:
+        '201':
+          {
+            description: Created,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /login:
+    post:
+      tags: [Auth]
+      summary: Log in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: customer@shipstream.dev }
+                password: { type: string, example: Customer@12345 }
+      responses:
+        '200':
+          {
+            description: OK,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } },
+          }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /refresh:
+    post:
+      tags: [Auth]
+      summary: Rotate a refresh token
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshBody' } } }
+      responses:
+        '200':
+          {
+            description: New token pair,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Session' } } },
+          }
+        '401':
+          {
+            description: 'AUTH_INVALID_REFRESH, AUTH_REFRESH_EXPIRED or AUTH_REFRESH_REUSED',
+            content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } },
+          }
+  /logout:
+    post:
+      tags: [Auth]
+      summary: Revoke a refresh token
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RefreshBody' } } }
+      responses:
+        '204': { description: Revoked }
+  /me:
+    get:
+      tags: [Auth]
+      summary: Current user
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          {
+            description: OK,
+            content:
+              {
+                application/json:
+                  { schema: { type: object, properties: { user: { $ref: '#/components/schemas/User' } } } },
+              },
+          }
+        '401': { $ref: '#/components/responses/Error' }
+  /health/live:
+    get: { tags: [Ops], summary: Liveness, responses: { '200': { description: Alive } } }
+  /health/ready:
+    get:
+      {
+        tags: [Ops],
+        summary: Readiness (Postgres,
+        Redis),
+        responses: { '200': { description: Ready }, '503': { description: Not ready } },
+      }
+  /metrics:
+    get:
+      {
+        tags: [Ops],
+        summary: Prometheus metrics,
+        responses: { '200': { description: Text exposition format } },
+      }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        name: { type: string }
+        role: { type: string, enum: [ADMIN, MERCHANT, CUSTOMER] }
+        createdAt: { type: string, format: date-time }
+    Session:
+      type: object
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        tokenType: { type: string, example: Bearer }
+        expiresIn: { type: integer, example: 900 }
+    RefreshBody:
+      type: object
+      required: [refreshToken]
+      properties: { refreshToken: { type: string } }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: AUTH_INVALID_CREDENTIALS }
+            message: { type: string }
+            details: { type: object }
+            correlationId: { type: string, format: uuid }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
