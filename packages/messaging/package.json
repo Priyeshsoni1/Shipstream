@@ -1,0 +1,17 @@
+{
+  "name": "@shipstream/messaging",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@shipstream/common": "1.0.0",
+    "@shipstream/contracts": "1.0.0",
+    "@shipstream/metrics": "1.0.0",
+    "amqplib": "^0.10.5",
+    "express": "^5.1.0"
+  }
+}
