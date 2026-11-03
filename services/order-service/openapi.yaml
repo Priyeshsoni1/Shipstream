@@ -1,0 +1,226 @@
+openapi: 3.0.3
+info:
+  title: ShipStream order-service
+  version: 1.0.0
+  description: |
+    Orders and the order state machine. Creating an order writes the order and an `order.created`
+    event to the outbox in one transaction; the rest of the saga happens asynchronously.
+
+    State machine: PENDING → CONFIRMED | CANCELLED; CONFIRMED → SHIPPED | CANCELLED; SHIPPED → DELIVERED | RETURNED.
+    Invalid transitions return 409 `ORDER_INVALID_TRANSITION`.
+servers:
+  - url: /api/orders
+    description: Through the gateway (Nginx / Vercel)
+  - url: /
+    description: Direct to the service
+security: [{ bearerAuth: [] }]
+tags:
+  - name: Orders
+  - name: Admin
+  - name: Ops
+paths:
+  /:
+    post:
+      tags: [Orders]
+      summary: Place an order (requires Idempotency-Key)
+      description: |
+        Same key + same body → the stored response is returned with `Idempotent-Replayed: true`.
+        Same key + different body → 422. Same key while the first request is still running → 409.
+        Keys expire after 24 hours.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, shippingAddress]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [skuId, quantity]
+                    properties:
+                      skuId: { type: string, format: uuid }
+                      quantity: { type: integer, minimum: 1, maximum: 100 }
+                shippingAddress: { $ref: '#/components/schemas/Address' }
+      responses:
+        '201':
+          {
+            description: Order created (PENDING),
+            content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } },
+          }
+        '400': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [Orders]
+      summary: List orders (keyset pagination)
+      description: CUSTOMER sees own orders, MERCHANT sees orders for own products, ADMIN sees all.
+      parameters:
+        - {
+            in: query,
+            name: status,
+            schema: { type: string, enum: [PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED, RETURNED] },
+          }
+        - { in: query, name: from, schema: { type: string, format: date-time } }
+        - { in: query, name: to, schema: { type: string, format: date-time } }
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, default: 20, maximum: 100 } }
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Order' } }
+                  nextCursor: { type: string, nullable: true }
+  /stats:
+    get:
+      tags: [Orders]
+      summary: Order counts by status (scoped by role)
+      responses: { '200': { description: OK } }
+  /{id}:
+    get:
+      tags: [Orders]
+      summary: Get an order with its status history
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200':
+          {
+            description: OK,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } },
+          }
+        '404': { $ref: '#/components/responses/Error' }
+  /{id}/cancel:
+    post:
+      tags: [Orders]
+      summary: Cancel an order (only PENDING or CONFIRMED)
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        content:
+          {
+            application/json:
+              {
+                schema: { type: object, properties: { reason: { type: string, example: Changed my mind } } },
+              },
+          }
+      responses:
+        '200':
+          {
+            description: Cancelled,
+            content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } },
+          }
+        '409': { $ref: '#/components/responses/Error' }
+  /admin/dlq:
+    get:
+      tags: [Admin]
+      summary: Peek at the dead-letter queue (ADMIN)
+      parameters: [{ in: query, name: limit, schema: { type: integer, default: 10 } }]
+      responses: { '200': { description: Count and sample messages } }
+  /admin/dlq/replay:
+    post:
+      tags: [Admin]
+      summary: Move dead letters back to the main queue (ADMIN)
+      requestBody:
+        content:
+          {
+            application/json:
+              {
+                schema:
+                  {
+                    type: object,
+                    properties: { limit: { type: integer, default: 100 }, eventId: { type: string } },
+                  },
+              },
+          }
+      responses: { '200': { description: Number replayed } }
+  /admin/outbox/stats:
+    get:
+      tags: [Admin]
+      summary: Outbox pending / published / failing counts (ADMIN)
+      responses: { '200': { description: OK } }
+  /health/ready:
+    get:
+      {
+        tags: [Ops],
+        security: [],
+        summary: Readiness (Postgres,
+        Redis,
+        RabbitMQ),
+        responses: { '200': { description: Ready }, '503': { description: Not ready } },
+      }
+  /metrics:
+    get: { tags: [Ops], security: [], summary: Prometheus metrics, responses: { '200': { description: OK } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Address:
+      type: object
+      required: [name, line1, city, state, pincode]
+      properties:
+        name: { type: string, example: Chitra Customer }
+        line1: { type: string, example: 221 Linking Road }
+        line2: { type: string }
+        city: { type: string, example: Mumbai }
+        state: { type: string, example: Maharashtra }
+        pincode: { type: string, example: '400050' }
+        phone: { type: string, example: '9876543210' }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customerId: { type: string, format: uuid }
+        merchantId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, CONFIRMED, SHIPPED, DELIVERED, CANCELLED, RETURNED] }
+        totalAmount: { type: string, example: '4998.00' }
+        currency: { type: string, example: INR }
+        shippingAddress: { $ref: '#/components/schemas/Address' }
+        cancelReason: { type: string, nullable: true }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              skuId: { type: string, format: uuid }
+              skuCode: { type: string }
+              productName: { type: string }
+              quantity: { type: integer }
+              unitPrice: { type: string }
+        statusHistory:
+          type: array
+          items:
+            type: object
+            properties:
+              from: { type: string, nullable: true }
+              to: { type: string }
+              reason: { type: string }
+              at: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { type: integer }
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string, example: ORDER_INVALID_TRANSITION }
+            message: { type: string }
+            details: { type: object }
+            correlationId: { type: string }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
