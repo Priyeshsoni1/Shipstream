@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: ShipStream shipment-service
+  version: 1.0.0
+  description: |
+    Shipments are created from `order.confirmed`. Carrier status arrives through HMAC-signed
+    webhooks; duplicates are dropped by carrier event id, and out-of-order updates are ignored by
+    sequence number. Public tracking is cached in Redis (cache-aside, 60s TTL) and invalidated on
+    `shipment.status_changed`.
+servers:
+  - url: /api/shipments
+    description: Through the gateway (Nginx / Vercel)
+  - url: /
+    description: Direct to the service
+tags: [{ name: Tracking }, { name: Shipments }, { name: Webhooks }, { name: Admin }]
+paths:
+  /track/{trackingNumber}:
+    get:
+      tags: [Tracking]
+      summary: Public tracking (no auth, cached, rate limited per IP)
+      parameters:
+        [{ in: path, name: trackingNumber, required: true, schema: { type: string, example: SS7K2M9QX4LP } }]
+      responses:
+        '200': { description: 'Tracking view. Header X-Cache: HIT | MISS | BYPASS' }
+        '404': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+  /webhooks/carrier:
+    post:
+      tags: [Webhooks]
+      summary: Carrier status webhook (HMAC)
+      description: |
+        `X-Signature: sha256=<hex HMAC-SHA256 of the raw body with CARRIER_WEBHOOK_SECRET>`.
+        `sentAt` must be within 5 minutes. Responses report `applied`, `ignored` (with reason) or `duplicate`.
+      parameters: [{ in: header, name: X-Signature, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventId, trackingNumber, status, seq, occurredAt, sentAt]
+              properties:
+                eventId: { type: string }
+                trackingNumber: { type: string }
+                status:
+                  {
+                    type: string,
+                    enum: [PICKED_UP, IN_TRANSIT, OUT_FOR_DELIVERY, FAILED_ATTEMPT, DELIVERED, RTO],
+                  }
+                seq: { type: integer }
+                location: { type: string }
+                occurredAt: { type: string, format: date-time }
+                sentAt: { type: string, format: date-time }
+      responses:
+        '200': { description: Processed }
+        '401': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /:
+    get:
+      tags: [Shipments]
+      summary: List shipments (optionally by orderId)
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: query, name: orderId, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK } }
+  /{id}:
+    get:
+      tags: [Shipments]
+      summary: Shipment with full event history
+      security: [{ bearerAuth: [] }]
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK }, '404': { $ref: '#/components/responses/Error' } }
+  /admin/dlq:
+    get:
+      {
+        tags: [Admin],
+        security: [{ bearerAuth: [] }],
+        summary: Peek DLQ (ADMIN),
+        responses: { '200': { description: OK } },
+      }
+  /admin/dlq/replay:
+    post:
+      {
+        tags: [Admin],
+        security: [{ bearerAuth: [] }],
+        summary: Replay DLQ (ADMIN),
+        responses: { '200': { description: OK } },
+      }
+  /admin/outbox/stats:
+    get:
+      {
+        tags: [Admin],
+        security: [{ bearerAuth: [] }],
+        summary: Outbox stats (ADMIN),
+        responses: { '200': { description: OK } },
+      }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    Error:
+      type: object
+      properties:
+        {
+          error:
+            {
+              type: object,
+              properties:
+                {
+                  code: { type: string },
+                  message: { type: string },
+                  details: { type: object },
+                  correlationId: { type: string },
+                },
+            },
+        }
+  responses:
+    Error:
+      description: Error
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
