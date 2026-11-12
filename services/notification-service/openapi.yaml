@@ -1,0 +1,37 @@
+openapi: 3.0.3
+info:
+  title: ShipStream notification-service
+  version: 1.0.0
+  description: |
+    Consumes order and shipment events, records one notification per event (idempotent), and sends
+    emails through Nodemailer (Ethereal in the demo) with exponential-backoff retries.
+servers:
+  - url: /api/notifications
+    description: Through the gateway (Nginx / Vercel)
+  - url: /
+    description: Direct to the service
+security: [{ bearerAuth: [] }]
+tags: [{ name: Notifications }, { name: Admin }]
+paths:
+  /:
+    get:
+      tags: [Notifications]
+      summary: Notifications for the current user (ADMIN can pass scope=all)
+      parameters:
+        - { in: query, name: cursor, schema: { type: string } }
+        - { in: query, name: limit, schema: { type: integer, default: 20 } }
+        - { in: query, name: scope, schema: { type: string, enum: [mine, all], default: mine } }
+      responses: { '200': { description: A page of notifications } }
+  /{id}:
+    get:
+      tags: [Notifications]
+      summary: One notification, including rendered HTML and Ethereal preview URL
+      parameters: [{ in: path, name: id, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: OK }, '404': { description: Not found } }
+  /admin/dlq:
+    get: { tags: [Admin], summary: Peek DLQ (ADMIN), responses: { '200': { description: OK } } }
+  /admin/dlq/replay:
+    post: { tags: [Admin], summary: Replay DLQ (ADMIN), responses: { '200': { description: OK } } }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
