@@ -1,0 +1,21 @@
+{
+  "name": "@shipstream/serverless",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/gateway.js",
+  "description": "Runs every ShipStream service inside one process: a Vercel function or a local modular-monolith dev server.",
+  "dependencies": {
+    "@shipstream/auth-service": "1.0.0",
+    "@shipstream/cache": "1.0.0",
+    "@shipstream/carrier-simulator": "1.0.0",
+    "@shipstream/common": "1.0.0",
+    "@shipstream/inventory-service": "1.0.0",
+    "@shipstream/metrics": "1.0.0",
+    "@shipstream/notification-service": "1.0.0",
+    "@shipstream/order-service": "1.0.0",
+    "@shipstream/shipment-service": "1.0.0",
+    "@vercel/functions": "^1.5.2",
+    "express": "^5.1.0"
+  }
+}
