@@ -1,0 +1,20 @@
+# Vercel has no background workers. The app pumps the saga after every write and while a page is
+# open; this scheduled job also drains outboxes, queues and the courier simulator every ~10 minutes.
+# Set the repository variable APP_URL (e.g. https://shipstream.vercel.app) to enable it.
+name: Keep Vercel saga moving
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  pump:
+    if: ${{ vars.APP_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for i in 1 2 3; do
+            curl -fsS -X POST "${{ vars.APP_URL }}/api/system/pump" && echo
+            sleep 20
+          done

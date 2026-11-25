@@ -1,0 +1,32 @@
+# Production overrides for a single VM (Oracle Cloud Always Free, any VPS).
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d
+# Uses images from GHCR instead of building, hides infra ports, adds Caddy for automatic HTTPS.
+services:
+  postgres: { ports: !reset [] }
+  redis: { ports: !reset [] }
+  rabbitmq: { ports: !reset [] }
+  auth-service: { build: !reset null }
+  order-service: { build: !reset null }
+  inventory-service: { build: !reset null }
+  shipment-service: { build: !reset null }
+  notification-service: { build: !reset null }
+  carrier-simulator: { build: !reset null }
+  nginx:
+    build: !reset null
+    ports: !reset []
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ['80:80', '443:443']
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN, e.g. shipstream.duckdns.org}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [nginx]
+
+volumes:
+  caddy_data:
+  caddy_config:

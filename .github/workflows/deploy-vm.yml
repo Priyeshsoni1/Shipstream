@@ -1,0 +1,30 @@
+# Optional: deploy the Docker Compose stack to a VM (e.g. Oracle Cloud Always Free) after CI passes.
+# The Vercel deployment needs no workflow: Vercel's Git integration deploys every push to main.
+# Required secrets: VM_HOST, VM_USER, VM_SSH_KEY.
+name: Deploy to VM
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    if: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') && vars.VM_DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull new images and restart
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          key: ${{ secrets.VM_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/shipstream
+            git pull --ff-only
+            docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml pull
+            docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --remove-orphans
+            docker image prune -f
