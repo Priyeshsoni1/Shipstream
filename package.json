@@ -7,7 +7,7 @@
   "license": "MIT",
   "author": "Priyesh Soni <priyesh9792@gmail.com>",
   "engines": {
-    "node": ">=22"
+    "node": "22.x"
   },
   "workspaces": [
     "packages/*",
