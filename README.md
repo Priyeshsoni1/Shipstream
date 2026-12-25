@@ -14,9 +14,9 @@
 
 |                     |                                                                                                               |
 | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Live demo**       | `https://<your-project>.vercel.app` (see [deployment](docs/deployment.md))                                    |
-| **Public tracking** | `https://<your-project>.vercel.app/track`                                                                     |
-| **API docs**        | `/api/orders/docs`, `/api/inventory/docs`, `/api/shipments/docs`, `/api/auth/docs`, `/api/notifications/docs` |
+| **Live demo** | [shipstream-six.vercel.app](https://shipstream-six.vercel.app) (use a demo account below) |
+| **Public tracking** | [shipstream-six.vercel.app/track](https://shipstream-six.vercel.app/track) |
+| **API docs** | [orders](https://shipstream-six.vercel.app/api/orders/docs) · [inventory](https://shipstream-six.vercel.app/api/inventory/docs) · [shipments](https://shipstream-six.vercel.app/api/shipments/docs) · [auth](https://shipstream-six.vercel.app/api/auth/docs) · [notifications](https://shipstream-six.vercel.app/api/notifications/docs) |
 
 **Demo accounts**
 
