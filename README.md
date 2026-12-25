@@ -12,11 +12,11 @@
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel-000?logo=vercel)
 ![CI](https://github.com/Priyeshsoni1/shipstream/actions/workflows/ci.yml/badge.svg)
 
-|                     |                                                                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Live demo** | [shipstream-six.vercel.app](https://shipstream-six.vercel.app) (use a demo account below) |
-| **Public tracking** | [shipstream-six.vercel.app/track](https://shipstream-six.vercel.app/track) |
-| **API docs** | [orders](https://shipstream-six.vercel.app/api/orders/docs) · [inventory](https://shipstream-six.vercel.app/api/inventory/docs) · [shipments](https://shipstream-six.vercel.app/api/shipments/docs) · [auth](https://shipstream-six.vercel.app/api/auth/docs) · [notifications](https://shipstream-six.vercel.app/api/notifications/docs) |
+|                     |                                                                                                                                                                                                                                                                                                                                           |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Live demo**       | [shipstream-six.vercel.app](https://shipstream-six.vercel.app) (use a demo account below)                                                                                                                                                                                                                                                 |
+| **Public tracking** | [shipstream-six.vercel.app/track](https://shipstream-six.vercel.app/track)                                                                                                                                                                                                                                                                |
+| **API docs**        | [orders](https://shipstream-six.vercel.app/api/orders/docs) · [inventory](https://shipstream-six.vercel.app/api/inventory/docs) · [shipments](https://shipstream-six.vercel.app/api/shipments/docs) · [auth](https://shipstream-six.vercel.app/api/auth/docs) · [notifications](https://shipstream-six.vercel.app/api/notifications/docs) |
 
 **Demo accounts**
 
